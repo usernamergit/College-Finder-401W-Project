@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}{{ college.institution_name }}{% endblock %}
+
+{% block content %}
+<div class="layout">
+  <aside class="rail">
+    <h2>Options</h2>
+    <p><a href="/" style="color:#fff">Back to Explore</a></p>
+    <label>Page color</label>
+    <input class="bg-picker" type="color" value="#e8b7f0">
+  </aside>
+  <section class="canvas">
+    <article class="detail">
+      <h1 style="margin:8px 12px">{{ college.institution_name }}</h1>
+      <div class="inner">
+        <ul>
+          <li>Located in: {{ college.city }}, {{ college.state_code }}</li>
+          {% if college.zip_display %}<li>ZIP: {{ college.zip_display }}</li>{% endif %}
+          {% if college.website_link %}
+            <li><a href="{{ college.website_link }}" target="_blank" rel="noopener noreferrer">Institution website</a></li>
+          {% endif %}
+          {% if college.net_price_link %}
+            <li><a href="{{ college.net_price_link }}" target="_blank" rel="noopener noreferrer">Net price calculator</a></li>
+          {% endif %}
+          {% if snapshot %}
+            <li>Academic year: {{ snapshot.release.institution_academic_year|default_if_none:"Not reported" }}</li>
+            <li>In-state tuition: {% if snapshot.in_state_tuition != None %}${{ snapshot.in_state_tuition|floatformat:"2g" }}{% else %}Not reported{% endif %}</li>
+            <li>Out-of-state tuition: {% if snapshot.out_of_state_tuition != None %}${{ snapshot.out_of_state_tuition|floatformat:"2g" }}{% else %}Not reported{% endif %}</li>
+            <li>Undergraduate enrollment: {{ snapshot.undergraduate_enrollment|default_if_none:"Not reported" }}</li>
+          {% endif %}
+        </ul>
+        <p><a href="{% url 'compare' %}?colleges={{ college.unit_id }}">Compare this college</a></p>
+      </div>
+    </article>
+    <article class="detail" style="margin-top:20px">
+      <h2 style="margin:8px 12px">Historical data</h2>
+      <div class="inner">
+        <p class="chart-scale">Values are shown across available academic years. Missing values create gaps. Graduation rate uses the 150% completion rate reported for the institution's program length.</p>
+        {% include "catalog/_charts.html" %}
+        <p class="compare-note">Source: College Scorecard. Some measures can refer to earlier reporting periods than the displayed academic-year label.</p>
+      </div>
+    </article>
+  </section>
+</div>
+{% endblock %}
