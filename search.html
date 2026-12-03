@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+
+{% block title %}Find jobs | NE Atlas{% endblock %}
+
+{% block content %}
+<style>
+  .job-layout .rail { flex: 0 0 280px; }
+  .job-layout .rail h2 { margin-bottom: 8px; }
+  .job-layout .rail p { color: #ddd; font-size: 13px; line-height: 1.5; }
+  .job-layout .rail label { margin-top: 14px; }
+  .job-layout .rail input:not([type="color"]),
+  .job-layout .rail select {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 20px;
+    background: #fff;
+    color: #111;
+    font: inherit;
+    font-size: 14px;
+  }
+  .job-layout .rail button {
+    margin-top: 18px;
+    background: #fff;
+    color: #222;
+    font-weight: bold;
+  }
+  .job-layout .rail .bg-picker { width: 100%; height: 38px; margin-top: 6px; border: 0; border-radius: 20px; cursor: pointer; }
+  .job-layout .canvas { min-width: 0; }
+  .job-hero { margin-bottom: 20px; }
+  .job-hero h1 { margin: 8px 12px; font-size: clamp(26px, 3vw, 38px); }
+  .job-hero .inner p { max-width: 760px; line-height: 1.6; }
+  .job-eyebrow { margin: 0 12px; color: #444; font-size: 12px; font-weight: bold; letter-spacing: .1em; text-transform: uppercase; }
+  .job-proof { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 15px; color: #444; font-size: 13px; }
+  .job-proof span::before { content: "✓ "; font-weight: bold; }
+  .job-results-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 20px 4px 12px; }
+  .job-results-heading h2 { margin: 0; font-size: 21px; }
+  .job-results-heading p { margin: 6px 0 0; color: #444; font-size: 13px; }
+  .job-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .job-actions button,
+  .job-open {
+    display: inline-block;
+    padding: 9px 13px;
+    border: 0;
+    border-radius: 20px;
+    background: #2b2b2b;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: bold;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .job-actions button:hover,
+  .job-open:hover { background: #444; }
+  .job-results-grid { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .job-results-grid .card { min-width: 0; }
+  .job-results-grid .card h3 { font-size: 17px; }
+  .job-source-top { display: flex; align-items: center; gap: 12px; }
+  .job-source-mark {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    place-items: center;
+    border-radius: 50%;
+    background: #2b2b2b;
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  .job-results-grid .inner { display: flex; min-height: 150px; flex-direction: column; justify-content: space-between; gap: 16px; }
+  .job-results-grid .inner p { margin: 0; color: #444; font-size: 14px; line-height: 1.5; }
+  .job-sidebar-section { margin-top: 22px; }
+  .job-sidebar-section h3 { margin: 0 0 7px; font-size: 16px; }
+  .job-quick-searches { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+  .job-quick-searches a {
+    display: inline-block;
+    padding: 7px 10px;
+    border: 1px solid #777;
+    border-radius: 18px;
+    color: #fff;
+    font-size: 12px;
+    text-decoration: none;
+  }
+  .job-quick-searches a:hover { background: #444; }
+  .job-saved-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+  .job-saved-list li { font-size: 12px; line-height: 1.5; }
+  .job-saved-list a { color: #fff; }
+  .job-saved-list button { width: auto !important; margin: 0 0 0 8px !important; padding: 2px 7px !important; border-radius: 12px !important; background: #444 !important; color: #fff !important; font-size: 11px !important; }
+  .job-saved-empty { color: #ddd; font-size: 12px; }
+  .job-status { min-height: 18px; margin: 8px 0 0 !important; color: #fff !important; font-size: 12px !important; }
+  .job-note { margin: 20px 0 0; color: #444; font-size: 13px; line-height: 1.55; }
+  @media (max-width: 760px) {
+    .job-layout { display: block; }
+    .job-layout .rail { width: 100%; }
+    .job-layout .rail form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+    .job-layout .rail form h2,
+    .job-layout .rail form p,
+    .job-layout .rail form button,
+    .job-layout .rail form .job-picker-wrap { grid-column: 1 / -1; }
+    .job-layout .rail label { margin-top: 12px; }
+    .job-results-heading { flex-direction: column; }
+  }
+  @media (max-width: 520px) {
+    .job-layout .rail form { grid-template-columns: 1fr; }
+    .job-layout .rail form h2,
+    .job-layout .rail form p,
+    .job-layout .rail form button,
+    .job-layout .rail form .job-picker-wrap { grid-column: auto; }
+    .job-results-grid { grid-template-columns: 1fr; }
+    .job-actions { width: 100%; }
+    .job-actions button { flex: 1; }
+  }
+</style>
+
+<div class="layout job-layout">
+  <aside class="rail">
+    <form method="get" action="{% url 'job_search' %}">
+      <h2>Find jobs</h2>
+      <p>Search once and open matching results on established job sites.</p>
+
+      <label for="job-keywords">Job title or keywords</label>
+      <input id="job-keywords" name="q" type="search" maxlength="120" value="{{ keywords }}" placeholder="e.g. data analyst">
+
+      <label for="job-location">Location</label>
+      <input id="job-location" name="location" type="search" maxlength="100" value="{{ location }}" placeholder="City, state, New England">
+
+      <label for="job-type">Employment type</label>
+      <select id="job-type" name="type">
+        <option value="">Any type</option>
+        {% for value, label in job_types %}<option value="{{ value }}"{% if job_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+
+      <label for="job-workplace">Work arrangement</label>
+      <select id="job-workplace" name="workplace">
+        <option value="">Any arrangement</option>
+        {% for value, label in workplace_types %}<option value="{{ value }}"{% if workplace == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+
+      <label for="job-experience">Experience level</label>
+      <select id="job-experience" name="experience">
+        <option value="">Any level</option>
+        {% for value, label in experience_levels %}<option value="{{ value }}"{% if experience == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+
+      <label for="job-salary">Minimum salary</label>
+      <input id="job-salary" name="salary" type="number" min="0" max="999999" step="1000" value="{{ minimum_salary }}" placeholder="e.g. 60000" inputmode="numeric">
+
+      <button type="submit">Search job sites →</button>
+      <div class="job-picker-wrap">
+        <label for="job-page-color">Page color</label>
+        <input class="bg-picker" id="job-page-color" type="color" value="#e8b7f0">
+      </div>
+    </form>
+
+    <section class="job-sidebar-section">
+      <h3>Popular searches</h3>
+      <div class="job-quick-searches">
+        <a href="{% url 'job_search' %}?q=software+engineer&amp;location=New+England">Software engineer</a>
+        <a href="{% url 'job_search' %}?q=nurse&amp;location=New+England">Nursing</a>
+        <a href="{% url 'job_search' %}?q=data+analyst&amp;location=New+England">Data analyst</a>
+        <a href="{% url 'job_search' %}?q=teacher&amp;location=New+England">Teaching</a>
+        <a href="{% url 'job_search' %}?q=internship&amp;location=New+England&amp;type=internship">Internships</a>
+        <a href="{% url 'job_search' %}?q=entry+level&amp;location=New+England&amp;experience=entry-level">Entry level</a>
+      </div>
+    </section>
+
+    <section class="job-sidebar-section">
+      <h3>Your saved searches</h3>
+      <p>Saved on this device.</p>
+      <ul class="job-saved-list" id="saved-searches" aria-live="polite"></ul>
+      <p class="job-saved-empty" id="saved-empty">No saved searches yet.</p>
+      <p class="job-status" id="search-status" role="status" aria-live="polite"></p>
+    </section>
+  </aside>
+
+  <section class="canvas">
+    <article class="detail job-hero">
+      <h1>A better way to find your next role.</h1>
+      <div class="inner">
+        <div class="job-eyebrow">NE Atlas · Career search</div>
+        <p>Search once, then explore relevant openings across trusted job sites. Tailor your search for New England, remote work, experience level, and more.</p>
+        <div class="job-proof">
+          <span>One search, six job platforms</span>
+          <span>Filters tailored to your goals</span>
+          <span>No sign-up required</span>
+        </div>
+      </div>
+    </article>
+
+    <div class="job-results-heading">
+      <div>
+        <h2 id="job-results-title">Search across 6 job platforms</h2>
+        <p>Prepared for <strong>{{ search_query }}</strong> · {{ search_location }}</p>
+      </div>
+      <div class="job-actions">
+        <button id="save-search" type="button">☆ Save search</button>
+        <button id="copy-search" type="button">Copy link</button>
+      </div>
+    </div>
+
+    <div class="grid job-results-grid" aria-labelledby="job-results-title">
+      {% for source in sources %}
+      <article class="card">
+        <h3 class="job-source-top">
+          <span class="job-source-mark" aria-hidden="true">{{ source.name|slice:":2"|upper }}</span>
+          {{ source.name }}
+        </h3>
+        <div class="inner">
+          <p>{{ source.description }}</p>
+          <a class="job-open" href="{{ source.search_url }}" target="_blank" rel="noopener noreferrer" aria-label="Search {{ source.name }} in a new tab">Explore jobs ↗</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <article class="detail job-note">
+      <div class="inner">
+        <strong>How this finder works:</strong> Your filters are turned into search terms and opened on each job platform. Listings, availability, and application details are managed by those sites. NE Atlas does not host or verify live job postings; review listing details and employer information on the destination site before applying.
+      </div>
+    </article>
+  </section>
+</div>
+
+<script>
+  (function () {
+    var storageKey = "ne-atlas-saved-job-searches";
+    var list = document.getElementById("saved-searches");
+    var empty = document.getElementById("saved-empty");
+    var status = document.getElementById("search-status");
+    var saveButton = document.getElementById("save-search");
+    var copyButton = document.getElementById("copy-search");
+    var currentUrl = window.location.pathname + window.location.search;
+
+    function readSaved() {
+      try {
+        var saved = JSON.parse(window.localStorage.getItem(storageKey) || "[]");
+        return Array.isArray(saved) ? saved.filter(function (item) {
+          if (!item || typeof item.label !== "string" || typeof item.url !== "string") {
+            return false;
+          }
+          try {
+            var url = new URL(item.url, window.location.href);
+            return url.origin === window.location.origin && url.pathname === window.location.pathname;
+          } catch (error) {
+            return false;
+          }
+        }) : [];
+      } catch (error) {
+        status.textContent = "Saved searches are unavailable in this browser.";
+        return [];
+      }
+    }
+
+    function renderSaved() {
+      var saved = readSaved();
+      list.replaceChildren();
+      saved.forEach(function (item, index) {
+        var entry = document.createElement("li");
+        var link = document.createElement("a");
+        var remove = document.createElement("button");
+        link.href = item.url;
+        link.textContent = item.label;
+        remove.type = "button";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove saved search " + item.label);
+        remove.style.cssText = "float:right;border:0;background:transparent;color:#ddd;font:inherit;font-size:11px;cursor:pointer";
+        remove.addEventListener("click", function () {
+          var updated = readSaved();
+          updated.splice(index, 1);
+          try {
+            window.localStorage.setItem(storageKey, JSON.stringify(updated));
+            renderSaved();
+          } catch (error) {
+            status.textContent = "Could not remove this search. Check your browser storage settings.";
+          }
+        });
+        entry.append(link, remove);
+        list.appendChild(entry);
+      });
+      empty.hidden = saved.length > 0;
+    }
+
+    saveButton.addEventListener("click", function () {
+      var saved = readSaved();
+      if (saved.some(function (item) { return item.url === currentUrl; })) {
+        status.textContent = "This search is already saved.";
+        return;
+      }
+      var form = document.querySelector(".job-layout form");
+      var terms = form.elements.q.value.trim();
+      var place = form.elements.location.value.trim();
+      var label = [terms || "All jobs", place || "Any location"].join(" · ");
+      saved.unshift({ label: label, url: currentUrl });
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(saved.slice(0, 10)));
+        status.textContent = "Search saved on this device.";
+        renderSaved();
+      } catch (error) {
+        status.textContent = "Could not save this search. Check your browser storage settings.";
+      }
+    });
+
+    copyButton.addEventListener("click", function () {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        status.textContent = "Copy is not available here. Copy the page address from your browser.";
+        return;
+      }
+      navigator.clipboard.writeText(window.location.href).then(function () {
+        status.textContent = "Search link copied.";
+      }).catch(function () {
+        status.textContent = "Could not copy the link. Copy the page address from your browser.";
+      });
+    });
+
+    renderSaved();
+  })();
+</script>
+{% endblock %}
