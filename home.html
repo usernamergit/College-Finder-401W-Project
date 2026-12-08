@@ -1,0 +1,140 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Explore programs{% endblock %}
+
+{% block content %}
+<div class="layout">
+  <aside class="rail">
+    <h2>Options</h2>
+    <form method="get">
+      <label>Colleges around</label>
+      <select name="state">
+        <option value="">All New England</option>
+        {% for code, label in states %}
+          <option value="{{ code }}" {% if state == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+
+      <label>Academic year</label>
+      <select name="year">
+        <option value="">Latest available year</option>
+        {% for option in years %}
+          <option value="{{ option }}" {% if year == option %}selected{% endif %}>{{ option }}</option>
+        {% endfor %}
+      </select>
+
+      <label>Tuition range</label>
+      <select name="tuition">
+        <option value="">Any tuition</option>
+        {% for value, label in tuition_ranges %}
+          <option value="{{ value }}" {% if tuition == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+
+      <label>Field of study</label>
+      <select name="field">
+        <option value="">Any field</option>
+  {% for value, label in fields %}
+        <option value="{{ value }}" {% if field == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+      </select>
+
+      <label>
+        <input type="checkbox" name="complete_only" {% if complete_only %}checked{% endif %}>
+        Only show colleges with complete data
+      </label>
+      <small>Requires a city, academic year, both tuition amounts, and enrollment for the selected year (or latest year).</small>
+
+      <button type="submit">Apply</button>
+
+      <label>Page color</label>
+      <input class="bg-picker" type="color" value="#e8b7f0">
+    </form>
+  </aside>
+
+  <section class="canvas">
+    {% if colleges.paginator.num_pages > 1 %}
+      <nav class="pagination" aria-label="School pages">
+        {% if colleges.has_previous %}
+          <a href="?page={{ colleges.previous_page_number }}{% if pagination_query %}&amp;{{ pagination_query }}{% endif %}" rel="prev">&larr; Previous</a>
+        {% endif %}
+        <span>Page {{ colleges.number }} of {{ colleges.paginator.num_pages }}</span>
+        {% if colleges.has_next %}
+          <a href="?page={{ colleges.next_page_number }}{% if pagination_query %}&amp;{{ pagination_query }}{% endif %}" rel="next">Next &rarr;</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+    {% if colleges.paginator.count %}
+      <p>Showing {{ colleges.start_index }}–{{ colleges.end_index }} of {{ colleges.paginator.count }} schools</p>
+    {% else %}
+      <p>0 schools</p>
+    {% endif %}
+    <div class="compare-toolbar">
+      <span>{{ comparison_count }} colleges in your comparison</span>
+      <a href="{% url 'compare' %}">View comparison</a>
+    </div>
+    <div class="grid">
+      {% for c in colleges %}
+        <article class="card" id="school-{{ c.unit_id }}">
+          <a class="card-link" href="/school/{{ c.unit_id }}/">
+            <h3>{{ c.institution_name }}</h3>
+            <div class="inner">
+              <ul>
+                <li>Located in: {{ c.city }}, {{ c.state_code }}</li>
+                {% if c.institution_url %}
+                  <li>Website listed</li>
+                {% endif %}
+              </ul>
+            </div>
+          </a>
+          <form method="post" action="{% url 'compare_selection' c.unit_id %}" class="compare-toggle">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="{% if c.in_comparison %}remove{% else %}add{% endif %}">
+            <input type="hidden" name="next" value="{{ comparison_return_url }}#school-{{ c.unit_id }}">
+            <button type="submit">{% if c.in_comparison %}Remove from comparison{% else %}Add to comparison{% endif %}</button>
+          </form>
+        </article>
+      {% empty %}
+        <p>No schools match those filters.</p>
+      {% endfor %}
+    </div>
+    {% if colleges.paginator.num_pages > 1 %}
+      <nav class="pagination" aria-label="School pages">
+        {% if colleges.has_previous %}
+          <a href="?page={{ colleges.previous_page_number }}{% if pagination_query %}&amp;{{ pagination_query }}{% endif %}" rel="prev">&larr; Previous</a>
+        {% endif %}
+        <span>Page {{ colleges.number }} of {{ colleges.paginator.num_pages }}</span>
+        {% if colleges.has_next %}
+          <a href="?page={{ colleges.next_page_number }}{% if pagination_query %}&amp;{{ pagination_query }}{% endif %}" rel="next">Next &rarr;</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  </section>
+</div>
+<style>
+  .pagination { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 24px 0; }
+  .pagination a { color: #111; font-weight: bold; }
+  .card-link { display: block; color: inherit; text-decoration: none; }
+  .compare-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 16px 0; }
+  .compare-toolbar a { color: #111; font-weight: bold; }
+  .compare-toggle { margin: 14px 12px 4px; }
+  .compare-toggle button { padding: 9px 14px; border: 0; border-radius: 18px; background: #2b2b2b; color: white; font: inherit; cursor: pointer; }
+</style>
+<script>
+(function () {
+  var scrollKey = "ne-atlas-explore-scroll";
+  var savedScroll = sessionStorage.getItem(scrollKey);
+  if (savedScroll !== null) {
+    sessionStorage.removeItem(scrollKey);
+    window.requestAnimationFrame(function () {
+      window.scrollTo(0, Number(savedScroll));
+    });
+  }
+  document.querySelectorAll(".compare-toggle").forEach(function (form) {
+    form.addEventListener("submit", function () {
+      sessionStorage.setItem(scrollKey, String(window.scrollY));
+    });
+  });
+})();
+</script>
+{% endblock %}

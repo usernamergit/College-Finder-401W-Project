@@ -1,0 +1,136 @@
+<style>
+.comparison-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,600px),1fr));gap:20px;margin:24px 0}
+.metric-chart{background:#fff;border:1px solid #ddd;border-radius:8px;padding:20px;min-width:0}
+.metric-chart h3{margin:0 0 8px}.chart-svg-wrap{overflow-x:auto}
+.line-chart{display:block;width:100%;min-width:720px;height:auto;overflow:visible}
+.chart-gridline{stroke:#ddd;stroke-width:1}.chart-axis{stroke:#555;stroke-width:1}
+.chart-tick{fill:#444;font:13px Arial,sans-serif}.chart-year{fill:#444;font:13px Arial,sans-serif}
+.chart-year-selected{fill:#111;font-weight:bold}.chart-selected-year{stroke:#777;stroke-dasharray:4 4;stroke-width:1.5}
+.chart-series-line{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.chart-series-point{stroke:#fff;stroke-width:2}.chart-legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 0;padding:0;list-style:none}
+.chart-legend li{display:flex;align-items:center;gap:6px;font-size:13px}.chart-legend-swatch{display:inline-block;width:12px;height:12px;border-radius:50%}
+.chart-scale{color:#555;font-size:13px}.chart-no-data{color:#555;padding:20px 0}
+.chart-zoom-control{display:flex;align-items:center;gap:10px;margin:8px 0;color:#444;font-size:13px}
+.chart-zoom-control input{width:min(240px,55%)}.chart-zoom-control output{min-width:32px;font-variant-numeric:tabular-nums}
+</style>
+<div class="comparison-charts">
+{% for chart in charts %}<section class="metric-chart"><h3>{{ chart.label }}</h3>
+{% if chart.has_data %}
+<label class="chart-zoom-control">Zoom
+  <input type="range" min="1" max="5" step="0.1" value="1" aria-label="Zoom {{ chart.label }} chart">
+  <output>1×</output>
+</label>
+<label class="chart-zoom-control">Pan vertically
+  <input type="range" min="-100" max="100" step="1" value="0" aria-label="Pan {{ chart.label }} chart vertically" disabled>
+  <output>Center</output>
+</label>
+<div class="chart-svg-wrap"><svg class="line-chart" viewBox="{{ chart.viewbox }}" role="img" aria-label="{{ chart.label }} by academic year" data-style="{{ chart.style }}" data-plot-min="{{ chart.plot_min }}" data-plot-max="{{ chart.plot_max }}" data-plot-top="{{ chart.top }}" data-plot-bottom="{{ chart.bottom }}" data-data-span="{{ chart.data_span }}" data-zoom-center="{{ chart.zoom_center }}">
+{% for tick in chart.ticks %}<line class="chart-gridline" data-ratio="{{ tick.ratio }}" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ tick.y }}" y2="{{ tick.y }}"/><text class="chart-tick" data-ratio="{{ tick.ratio }}" x="{{ chart.left|add:'-10' }}" y="{{ tick.y|add:'4' }}" text-anchor="end">{{ tick.label }}</text>{% endfor %}
+<line class="chart-axis" x1="{{ chart.left }}" x2="{{ chart.left }}" y1="{{ chart.top }}" y2="{{ chart.bottom }}"/><line class="chart-axis" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ chart.bottom }}" y2="{{ chart.bottom }}"/>
+{% if chart.selected_x != None %}<line class="chart-selected-year" x1="{{ chart.selected_x }}" x2="{{ chart.selected_x }}" y1="{{ chart.top }}" y2="{{ chart.bottom }}"/>{% endif %}
+<defs><clipPath id="chart-plot-{{ forloop.counter }}"><rect x="{{ chart.left }}" y="{{ chart.top }}" width="{{ chart.plot_width }}" height="{{ chart.plot_height }}"/></clipPath></defs>
+<g clip-path="url(#chart-plot-{{ forloop.counter }})">
+{% for series in chart.series %}{% for segment in series.segments %}<path class="chart-series-line" stroke="{{ series.color }}" d="{{ segment.path }}" data-points="{{ segment.data_points }}"/>{% endfor %}
+{% for point in series.points %}<circle class="chart-series-point" cx="{{ point.x }}" cy="{{ point.y }}" data-value="{{ point.raw_value }}" r="{{ point.radius }}" fill="{{ series.color }}"><title>{{ series.name }} — {{ point.year }}: {{ point.value }}</title></circle>{% endfor %}{% endfor %}
+</g>
+{% for year in chart.years %}<text class="{% if year.selected %}chart-year-selected{% else %}chart-year{% endif %}" x="{{ year.x }}" y="{{ chart.year_label_y }}" text-anchor="middle">{{ year.label }}</text>{% endfor %}
+</svg></div>
+<ul class="chart-legend">{% for series in chart.series %}<li><span class="chart-legend-swatch" style="background:{{ series.color }}"></span>{{ series.name }}</li>{% endfor %}</ul>
+{% else %}<p class="chart-no-data">No reported values for this measure.</p>{% endif %}
+</section>{% endfor %}
+</div>
+<script>
+(function () {
+  function formatTick(value, style, span) {
+    if (style === "rate") {
+      var precision = span < 1 ? 2 : (span < 20 ? 1 : 0);
+      return value.toFixed(precision) + "%";
+    }
+    if (span >= 1000000) {
+      return (style === "money" ? "$" : "") + (value / 1000000).toFixed(1) + "M";
+    }
+    if (span >= 10000) {
+      return (style === "money" ? "$" : "") + (value / 1000).toFixed(1) + "K";
+    }
+    var rounded = Math.round(value).toLocaleString();
+    return style === "money" ? "$" + rounded : rounded;
+  }
+
+  document.querySelectorAll(".metric-chart").forEach(function (card) {
+    var svg = card.querySelector(".line-chart");
+    var zoom = card.querySelector(".chart-zoom-control input");
+    var pan = card.querySelectorAll(".chart-zoom-control input")[1];
+    if (!svg || !zoom || !pan) return;
+
+    var outputs = card.querySelectorAll(".chart-zoom-control output");
+    var zoomOutput = outputs[0];
+    var panOutput = outputs[1];
+    var baseMin = Number(svg.dataset.plotMin);
+    var baseMax = Number(svg.dataset.plotMax);
+    var top = Number(svg.dataset.plotTop);
+    var bottom = Number(svg.dataset.plotBottom);
+    var dataSpan = Number(svg.dataset.dataSpan);
+    var zoomCenter = Number(svg.dataset.zoomCenter);
+    var style = svg.dataset.style;
+
+    function updateChart() {
+      var factor = Number(zoom.value);
+      var defaultCenter = (baseMin + baseMax) / 2;
+      var zoomProgress = (factor - 1) / (Number(zoom.max) - 1);
+      if (factor <= 1) {
+        pan.value = "0";
+        pan.disabled = true;
+      } else {
+        pan.disabled = false;
+      }
+      var panOffset = factor > 1
+        ? (Number(pan.value) / 100) * (baseMax - baseMin)
+        : 0;
+      var center = defaultCenter + (zoomCenter - defaultCenter) * zoomProgress + panOffset;
+      var span = (baseMax - baseMin) / factor;
+      var tickSpan = dataSpan / factor;
+      var min = center - span / 2;
+      var height = bottom - top;
+
+      svg.querySelectorAll(".chart-tick[data-ratio]").forEach(function (tick) {
+        var ratio = Number(tick.dataset.ratio);
+        tick.textContent = formatTick(min + ratio * span, style, tickSpan);
+      });
+      svg.querySelectorAll(".chart-series-point[data-value]").forEach(function (point) {
+        var value = Number(point.dataset.value);
+        point.setAttribute("cy", bottom - ((value - min) / span) * height);
+      });
+      svg.querySelectorAll(".chart-series-line[data-points]").forEach(function (line) {
+        var points = line.dataset.points.trim().split(/\s+/);
+        var path = points.map(function (pair, index) {
+          var parts = pair.split(",");
+          var x = Number(parts[0]);
+          var value = Number(parts[1]);
+          var y = bottom - ((value - min) / span) * height;
+          return (index === 0 ? "M " : "L ") + x.toFixed(2) + " " + y.toFixed(2);
+        }).join(" ");
+        line.setAttribute("d", path);
+      });
+      zoomOutput.textContent = factor.toFixed(1).replace(/\.0$/, "") + "×";
+      panOutput.textContent = Number(pan.value) === 0
+        ? "Center"
+        : (Number(pan.value) > 0 ? "Higher" : "Lower");
+    }
+
+    zoom.addEventListener("input", updateChart);
+    pan.addEventListener("input", updateChart);
+    svg.addEventListener("wheel", function (event) {
+      if (Number(zoom.value) <= 1) return;
+      var nextValue = Math.max(
+        Number(pan.min),
+        Math.min(Number(pan.max), Number(pan.value) + (event.deltaY < 0 ? 5 : -5))
+      );
+      if (nextValue === Number(pan.value)) return;
+      event.preventDefault();
+      pan.value = String(nextValue);
+      updateChart();
+    }, { passive: false });
+    updateChart();
+  });
+})();
+</script>

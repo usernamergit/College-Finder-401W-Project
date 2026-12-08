@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Compare colleges | NE Atlas{% endblock %}
+{% block content %}
+<style>
+.compare-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:20px 0}
+.compare-form label{display:block;font-weight:bold;margin-bottom:7px}.compare-form select{width:100%;padding:10px;font:inherit;border:1px solid #aaa;border-radius:6px;background:white}
+.compare-submit{padding:11px 24px;border:0;border-radius:20px;background:#2b2b2b;color:white;font:inherit;cursor:pointer}
+.compare-scroll{overflow:auto}.compare-table{border-collapse:collapse;width:100%;background:white;min-width:620px}
+.compare-table th,.compare-table td{padding:15px;text-align:left;border:1px solid #ddd;vertical-align:top}.compare-table thead{background:#eee}.compare-table tbody th{width:180px;background:#f6f6f6}
+.errorlist{color:#a31212}.compare-note{color:#444;line-height:1.5}
+.selected-colleges{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.selected-colleges form{margin:0}
+.selected-colleges button{padding:8px 12px;border:1px solid #aaa;border-radius:18px;background:#f3f3f3;color:#222;font:inherit;cursor:pointer}
+.compare-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.compare-actions a{color:#222}
+</style>
+<div class="layout"><aside class="rail"><h2>Compare</h2><p>Add colleges from Explore. Your selections stay with you as you move between pages.</p><p><a href="/" style="color:white">Back to Explore</a></p><label>Page color</label><input class="bg-picker" type="color" value="#e8b7f0"></aside>
+<section class="canvas"><article class="detail"><h1 style="margin:8px 12px">Compare colleges</h1><div class="inner">
+<h2>{{ comparison_count }} colleges selected</h2>
+{% if selected %}
+<div class="selected-colleges">
+{% for item in selected %}
+<form method="post" action="{% url 'compare_selection' item.college.unit_id %}">
+{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="next" value="{% url 'compare' %}?year={{ selected_year|urlencode }}">
+<button type="submit" aria-label="Remove {{ item.college.institution_name }} from comparison">{{ item.college.institution_name }} &times;</button>
+</form>
+{% endfor %}
+</div>
+<div class="compare-actions">
+<a href="/">Browse Explore to add colleges</a>
+<form method="post" action="{% url 'compare_clear' %}">{% csrf_token %}<button class="compare-submit" type="submit">Clear comparison</button></form>
+</div>
+<form method="get">{{ form.year.errors }}<div class="compare-form"><div>{{ form.year.label_tag }}{{ form.year }}</div></div><button class="compare-submit" type="submit">Update academic year</button></form>
+<h2>Academic year: {{ selected_year }}</h2><div class="compare-scroll"><table class="compare-table"><thead><tr><th>Measure</th>{% for item in selected %}<th><a href="{% url 'school_detail' item.college.unit_id %}">{{ item.college.institution_name }}</a></th>{% endfor %}</tr></thead><tbody>
+<tr><th>Location</th>{% for item in selected %}<td>{{ item.college.city|default_if_none:"" }}, {{ item.college.state_code }}</td>{% endfor %}</tr>
+<tr><th>ZIP code</th>{% for item in selected %}<td>{{ item.college.zip_display|default:"Not reported" }}</td>{% endfor %}</tr>
+{% for row in rows %}<tr><th>{{ row.label }}</th>{% for value in row.values %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}
+<tr><th>Website</th>{% for item in selected %}<td>{% if item.college.website_link %}<a href="{{ item.college.website_link }}" target="_blank" rel="noopener noreferrer">Visit school website</a>{% else %}Not listed{% endif %}</td>{% endfor %}</tr>
+<tr><th>Record availability</th>{% for item in selected %}<td>{% if item.snapshot %}Available{% else %}No institution snapshot for this year{% endif %}</td>{% endfor %}</tr>
+</tbody></table></div>
+<h2>Comparison charts</h2>
+<p class="chart-scale">Each line shows values across academic years. Larger dots mark the selected year; missing values create gaps. Hover over a dot to see its value. Graduation rate uses the reported 150% completion rate.</p>
+{% include "catalog/_charts.html" %}
+<p class="compare-note">Source: College Scorecard. Statistics use the same selected academic-year label; individual metrics can refer to earlier reporting periods. Missing values are “Not reported.” Tuition and fees are reported annual amounts, not an individual financial-aid quote. Location and website details come from the institution record and may not reflect historical changes.</p>
+{% else %}
+<p class="compare-note">No colleges selected yet. <a href="/">Go to Explore and choose Add to comparison on each school you want.</a> Your picks will remain selected while you move through Explore pages.</p>
+{% endif %}
+</div></article></section></div>
+{% endblock %}

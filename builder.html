@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Temporary Resume Builder | NE Atlas{% endblock %}
+{% block content %}
+<style>
+.resume-layout{display:grid;grid-template-columns:minmax(280px,420px) minmax(0,1fr);gap:20px;padding:20px}
+.resume-panel,.resume-preview{background:#fff;border-radius:12px;padding:24px}
+.resume-panel h1,.resume-preview h1{margin-top:0}
+.resume-panel label{display:block;font-weight:bold;margin:14px 0 6px}
+.resume-panel input,.resume-panel textarea{width:100%;padding:10px;border:1px solid #aaa;border-radius:6px;font:inherit}
+.resume-panel small{display:block;color:#555;margin-top:4px}
+.resume-panel button,.print-action{margin-top:18px;padding:10px 18px;border:0;border-radius:20px;background:#2b2b2b;color:#fff;font:inherit;cursor:pointer}
+.resume-error{color:#a31212}.resume-section{margin-top:24px}.resume-section h2{border-bottom:1px solid #bbb;padding-bottom:6px}
+.resume-contact{color:#444}.resume-skills{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}
+.resume-skills li{background:#eee;border-radius:16px;padding:6px 12px}
+@media(max-width:850px){.resume-layout{grid-template-columns:1fr}}
+@media print{
+  header,.resume-panel,.print-action{display:none!important}
+  body{background:#fff!important}
+  .resume-layout{display:block;padding:0}
+  .resume-preview{padding:0}
+}
+</style>
+<div class="resume-layout">
+  <section class="resume-panel">
+    <h1>Temporary Resume Builder</h1>
+    <p>This simple builder submits your information to this app to create a preview; it does not save it.</p>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <h2>Contact</h2>
+      <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
+      {{ form.full_name }}{{ form.full_name.errors }}
+      <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+      {{ form.email }}{{ form.email.errors }}
+      <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+      {{ form.phone }}{{ form.phone.errors }}
+      <label for="{{ form.summary.id_for_label }}">{{ form.summary.label }}</label>
+      {{ form.summary }}{{ form.summary.help_text }}{{ form.summary.errors }}
+
+      <h2>Education</h2>
+      <label for="{{ form.education_school.id_for_label }}">{{ form.education_school.label }}</label>
+      {{ form.education_school }}{{ form.education_school.errors }}
+      <label for="{{ form.education_credential.id_for_label }}">{{ form.education_credential.label }}</label>
+      {{ form.education_credential }}{{ form.education_credential.errors }}
+      <label for="{{ form.education_years.id_for_label }}">{{ form.education_years.label }}</label>
+      {{ form.education_years }}<small>{{ form.education_years.help_text }}</small>{{ form.education_years.errors }}
+
+      <h2>Experience</h2>
+      <label for="{{ form.experience_role.id_for_label }}">{{ form.experience_role.label }}</label>
+      {{ form.experience_role }}{{ form.experience_role.errors }}
+      <label for="{{ form.experience_organization.id_for_label }}">{{ form.experience_organization.label }}</label>
+      {{ form.experience_organization }}{{ form.experience_organization.errors }}
+      <label for="{{ form.experience_bullets.id_for_label }}">{{ form.experience_bullets.label }}</label>
+      {{ form.experience_bullets }}<small>{{ form.experience_bullets.help_text }}</small>{{ form.experience_bullets.errors }}
+
+      <label for="{{ form.skills.id_for_label }}">Skills</label>
+      {{ form.skills }}<small>{{ form.skills.help_text }}</small>{{ form.skills.errors }}
+      <button type="submit">Preview resume</button>
+    </form>
+  </section>
+
+  <section>
+    {% if resume %}
+      <article class="resume-preview">
+        <h1>{{ resume.full_name }}</h1>
+        <p class="resume-contact">{{ resume.email }}{% if resume.phone %} | {{ resume.phone }}{% endif %}</p>
+        {% if resume.summary %}
+          <section class="resume-section"><h2>Profile</h2><p>{{ resume.summary|linebreaksbr }}</p></section>
+        {% endif %}
+        {% if resume.education_school %}
+          <section class="resume-section">
+            <h2>Education</h2>
+            <h3>{{ resume.education_school }}</h3>
+            {% if resume.education_credential %}<p>{{ resume.education_credential }}</p>{% endif %}
+            {% if resume.education_years %}<p>{{ resume.education_years }}</p>{% endif %}
+          </section>
+        {% endif %}
+        {% if resume.experience_role or resume.experience_organization %}
+          <section class="resume-section">
+            <h2>Experience</h2>
+            <h3>{{ resume.experience_role }}{% if resume.experience_role and resume.experience_organization %} — {% endif %}{{ resume.experience_organization }}</h3>
+            {% if resume.experience_bullets %}
+              <ul>{% for bullet in resume.experience_bullets %}<li>{{ bullet }}</li>{% endfor %}</ul>
+            {% endif %}
+          </section>
+        {% endif %}
+        {% if resume.skills %}
+          <section class="resume-section"><h2>Skills</h2><ul class="resume-skills">{% for skill in resume.skills %}<li>{{ skill }}</li>{% endfor %}</ul></section>
+        {% endif %}
+      </article>
+      <button class="print-action" type="button" onclick="window.print()">Print resume</button>
+    {% else %}
+      <article class="resume-preview"><h2>Your resume preview will appear here</h2><p>Fill in the form and choose Preview resume.</p></article>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
